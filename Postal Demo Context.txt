@@ -158,29 +158,21 @@ But with P2P packages:
 3. Else find nearest Post Office to sender territory/ZIP
 
 
-So since the logic deviates into branches so much, I'm assuming we should divide pkg_init_DetermineOriginFacility into two sub-helper procedures that determine the origin facility for purely B2C and P2P packages only, then create a generic wrapper procedure that delegates between the two procedures right?
 
 
+Lastly, in addition to tracking basic entities and our package movement lifecycle we also keep track of all "incidents" that occur all throughout the packages lifecycle and even which of those incidents result into refunds. For context, an "incident" is basically an event that signals something went wrong with a certain package. There are several types of these incidents including...
+	- Damaged Package
+	- Lost Package
+	- Delayed Delivery
+	- Customer Complaint
+	- Employee Accident
+	- Tracking Error
+	- Facility Issue
+	- Cancelled Package
+	- Returned Package
+	- Other
+And each of these incidents can also be further categorized by the severity of the incident (Low, Medium, High, Critical) and the current status of the incident (Open, Investigating, Resolved, & Closed) which allow us to gain context info on what kind of incident occurred within a package. This is also important because incidents are directly tied to refunds within this company scenario.
 
-Next, assuming we've fixed and fully recreated all setup procedures dealing with entity and package initiation, we'll next have to create proper package creations right? For example, I'm assuming we'll first need to create separate wrapper procedures for the different package flows, like CreateB2CPackage(...) and CreateP2PPackage(...), then we'll have a main procedure acting as the main shared orchestrator that uses those two procedures as sub-helpers while also create the related shipping details record right, like CreatePackageWithShippingDetails(...)? Or is there a better implementation at the moment? Also ensuring this whole process becomes a transaction right?
+The main reason(s) why we track incidents is because not only does it help us determine why a customer requested a refund for that transaction, but it also helps in determining whether we should accept or reject a refund request. Within this postal scenario, a refund can only be requested if there was an incident with a package, and further a refund can only be accepted/disbursed if a human manually deems it so by judging the incident by it's severity and type (done via web application). Furthermore, it should be enforce that only employees that work at a Administrative Office facility can review and deny/accept a refund request.
 
-Thus, if we follow that plan I'm assuming CreatePackageWithShippingDetails will also need various internal helper procedures that actually insert or validate the data. Thus the workflow for the package creation procedures look something like...
-
-User/import script calls:
-    CreateB2CPackage(...)
-        or
-    CreateP2PPackage(...)
-
-Those call:
-    CreatePackageWithShippingDetails(...)
-
-That procedure internally calls helper procedures:
-    ValidatePackageCreationInputs(...)
-    ResolveB2COriginFacility(...)
-    ResolveDestinationFacilityForService(...)
-    InsertPackageCore(...)
-    InsertShippingDetailsForPackage(...)
-    CreateInitialPackageRoutePlan(...)
-    InsertInitialPackageMovement(...)
-    CreateInitialShippingCost(...)
-
+Hence, why we enforce the relationship that a refund record can only exist with a valid package, package_movement, and incident record.
